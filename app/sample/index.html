@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Live2D (Cubism 5 SDK)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; width: 100vw !important; height: 100vh !important; object-fit: contain;
+           transform: var(--l2d-scale, scale(1.72));
+           transform-origin: var(--l2d-origin, 50% 24%); }
+
+  /* 没有模型 / 加载失败时的提示层（不依赖任何 JS 框架） */
+  #hint {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    padding: 28px; text-align: center; color: #d7dbe6;
+    font: 13px/1.7 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(120% 90% at 50% 30%, #1a2030 0%, #0b0d12 70%);
+  }
+  #hint.show { display: flex; }
+  #hint .card { max-width: 420px; }
+  #hint code { background: #1b2231; border-radius: 6px; padding: 2px 6px; color: #9ad0ff; }
+  #hint h1 { font-size: 15px; margin: 0 0 10px; font-weight: 600; color: #eef2f8; }
+  #hint p { margin: 8px 0; color: #98a2b6; }
+  #hint .err { color: #ff8f8f; white-space: pre-wrap; margin-top: 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div id="hint"><div class="card">
+  <h1>还没有 Live2D 模型</h1>
+  <p>把一个 Cubism 模型放进：</p>
+  <p><code>models/&lt;名字&gt;/&lt;名字&gt;.model3.json</code></p>
+  <p>目录名和 model3.json 的文件名必须一致，贴图 / motion3 / physics3 放在同一目录。</p>
+  <p>放好后重新打开这个窗口即可。</p>
+  <div class="err" id="hintErr"></div>
+</div></div>
+
+<script>
+  // 焦点目标 -> 平滑跟随（避免窗口内外切换/低频 IPC 造成的跳变）
+  window.__focus = { x: 0, y: 0 };
+  window.__focusTarget = { x: 0, y: 0 };
+  function lerpFocus() {
+    const f = window.__focus, t = window.__focusTarget;
+    f.x += (t.x - f.x) * 0.22;
+    f.y += (t.y - f.y) * 0.22;
+    requestAnimationFrame(lerpFocus);
+  }
+  requestAnimationFrame(lerpFocus);
+
+  window.__mouth = 0;
+  window.__framing = 'half';
+
+  const modelDir = new URLSearchParams(location.search).get('model') || '';
+
+  function showHint(text) {
+    const box = document.getElementById('hint');
+    const err = document.getElementById('hintErr');
+    if (err) err.textContent = text || '';
+    if (box) box.classList.add('show');
+  }
+
+  // 没带 model 参数：不加载 SDK，直接给提示（避免一堆 404）
+  if (!modelDir) {
+    showHint('');
+  } else {
+    window.__modelDir = modelDir;
+    loadSdk();
+  }
+
+  function loadSdk() {
+    // Core 必须最先就位；缺了它后面的 Framework 会直接抛错
+    const core = document.createElement('script');
+    core.src = 'live2dcubismcore.min.js';
+    core.onerror = () => showHint('缺少 live2dcubismcore.min.js（见 NOTICE.md 的说明）。');
+    core.onload = () => {
+      const demo = document.createElement('script');
+      demo.src = 'demo.js';
+      demo.onerror = () => showHint('demo.js 加载失败（文件缺失或被杀毒软件拦了）。');
+      document.body.appendChild(demo);
+    };
+    document.body.appendChild(core);
+  }
+
+  // 窗口尺寸变化：让官方 Demo 重算画布与投影（否则会按旧比例被拉伸）
+  let resizePending = false;
+  function resizeStage() {
+    if (resizePending) return;
+    resizePending = true;
+    requestAnimationFrame(() => {
+      resizePending = false;
+      try { (window.__l2d?._subdelegate)?.onResize?.(); } catch (e) {}
+    });
+  }
+  window.addEventListener('resize', resizeStage);
+  try { new ResizeObserver(resizeStage).observe(document.documentElement); } catch (e) {}
+
+  // 官方 Demo 会把 canvas 挂到 body；这里只负责和父窗口通信。
+  window.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type === 'mouth') {
+      window.__mouth = Math.max(0, Math.min(1, Number(data.v) || 0));
+      if (window.__l2d && typeof window.__l2d.setMouthOpen === 'function') window.__l2d.setMouthOpen(window.__mouth);
+    }
+    if (data.type === 'framing') {
+      const presets = { full: ['scale(1)', '50% 50%'], half: ['scale(1.72)', '50% 24%'], close: ['scale(2.35)', '50% 16%'] };
+      const preset = presets[data.mode] || presets.half;
+      document.documentElement.style.setProperty('--l2d-scale', preset[0]);
+      document.documentElement.style.setProperty('--l2d-origin', preset[1]);
+      window.__framing = data.mode;
+    }
+    if (data.type === 'focus') {
+      window.__focusTarget = {
+        x: Math.max(-1, Math.min(1, Number(data.x) || 0)),
+        y: Math.max(-1, Math.min(1, Number(data.y) || 0)),
+      };
+    }
+  });
+
+  // 等 window.__l2d 出现：就绪后通知父窗口，把默认张嘴归零
+  const started = Date.now();
+  const timer = setInterval(() => {
+    if (window.__l2d) {
+      clearInterval(timer);
+      try { window.__l2d.setMouthOpen(0); } catch (e) {}
+      parent.postMessage({ type: 'l2d-ready' }, '*');
+      return;
+    }
+    // 20s 还没起来：多半是模型路径/文件不对，把原因显示出来
+    if (Date.now() - started > 20000) {
+      clearInterval(timer);
+      showHint('模型加载超时。检查 models/' + modelDir + '/' + modelDir + '.model3.json 是否存在、moc3 是否完整。');
+      parent.postMessage({ type: 'l2d-error', message: 'model load timeout: ' + modelDir }, '*');
+    }
+  }, 300);
+
+  window.addEventListener('error', (e) => {
+    parent.postMessage({ type: 'l2d-error', message: String(e.message || e.error) }, '*');
+  });
+</script>
+</body>
+</html>
