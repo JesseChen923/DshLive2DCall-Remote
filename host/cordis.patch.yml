@@ -1,0 +1,7 @@
+- insert:
+    - id: live2d-call-host
+      name: dsh-live2d-call-host
+      config:
+        port: 4123
+        lan: false
+        autoPair: false
