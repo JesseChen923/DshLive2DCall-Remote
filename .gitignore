@@ -1,0 +1,28 @@
+# 依赖与构建产物
+node_modules/
+dist/
+out/
+
+# 本机配置与状态（含令牌 / 配对私钥，绝不能提交）
+config.json
+.state/
+.userdata/
+*.log
+
+# 模型：默认不进仓库（每个模型的许可都不一样）
+models/*
+!models/README.md
+!models/.gitkeep
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+# 便携打包产物（自带 node/electron，体积大且平台相关，不进仓库）
+runtime/
+启动.cmd
