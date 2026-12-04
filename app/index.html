@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Live2D 通话</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app" class="app">
+  <!-- 场景背景 -->
+  <div class="scene">
+    <div class="scene-img" id="sceneImg"></div>
+    <div class="scene-vignette"></div>
+    <div class="scene-grain"></div>
+  </div>
+
+  <!-- Live2D 舞台 -->
+  <div class="stage"><div id="live2d"></div></div>
+
+  <!-- 顶栏 -->
+  <header class="topbar drag">
+    <div class="who">
+      <span class="dot" id="connDot"></span>
+      <span class="name" id="charName">连接中…</span>
+      <span class="tag" id="connTag">未连接</span>
+    </div>
+    <div class="wins no-drag">
+      <button class="wbtn" id="btnHistory" title="通话记录">⌸</button>
+      <button class="wbtn" id="btnSettings" title="设置">⚙</button>
+      <button class="wbtn" id="btnFull" title="全屏（F11）">⛶</button>
+      <button class="wbtn" id="btnMin" title="最小化">—</button>
+      <button class="wbtn close" id="btnClose" title="挂断">✕</button>
+    </div>
+  </header>
+
+  <!-- 本地摄像头画中画 -->
+  <div class="pip" id="pip" hidden>
+    <video id="cam" autoplay playsinline muted></video>
+    <div class="pip-off" id="pipOff">摄像头关</div>
+  </div>
+
+  <!-- 字幕 -->
+  <div class="caption" id="caption" hidden>
+    <span class="caption-name" id="captionName">她</span>
+    <span class="caption-text" id="captionText"></span>
+  </div>
+
+  <!-- 状态提示 -->
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- 通话记录抽屉 -->
+  <aside class="drawer" id="drawer" hidden>
+    <div class="drawer-head"><strong>通话记录</strong><button class="wbtn" id="btnDrawerClose">✕</button></div>
+    <div class="drawer-body" id="transcript"></div>
+  </aside>
+
+  <!-- 控制条 -->
+  <footer class="controls">
+    <button class="ctl" id="btnMic" title="按住说话（也可点一下开始/结束）">
+      <span class="ico">🎙</span><span class="lbl">按住说话</span>
+    </button>
+    <button class="ctl" id="btnCam" title="开关摄像头"><span class="ico">🎥</span><span class="lbl">摄像头</span></button>
+    <button class="ctl on" id="btnFollow" title="鼠标跟随（头部/视线）"><span class="ico">👁</span><span class="lbl">跟随</span></button>
+    <button class="ctl on" id="btnMute" title="语音合成开关"><span class="ico">🔊</span><span class="lbl">语音</span></button>
+    <button class="ctl danger" id="btnHang" title="结束通话"><span class="ico">📴</span><span class="lbl">挂断</span></button>
+  </footer>
+
+  <!-- 输入框（ASR 不可用/想打字时） -->
+  <div class="composer">
+    <input id="textInput" type="text" placeholder="说点什么…（Enter 发送）" autocomplete="off" />
+    <button id="btnSend">发送</button>
+  </div>
+
+  <!-- 设置 -->
+  <div class="modal" id="settings" hidden>
+    <div class="modal-card">
+      <h3>连接设置</h3>
+      <label>本机插件地址<input id="inpBase" placeholder="http://127.0.0.1:4123" /></label>
+      <label>令牌<input id="inpToken" placeholder="64 位十六进制" /></label>
+      <div class="row">
+        <button class="ghost" id="btnPickHost">读取本机令牌</button>
+        <span class="hint" id="hostHint"></span>
+      </div>
+      <label>场景背景（本地图片）<input id="inpBg" type="file" accept="image/*" /></label>
+      <label>模型（留空 = 自动用 models/ 里的第一个）
+        <input id="inpModel" placeholder="/models/&lt;名字&gt;/&lt;名字&gt;.model3.json" />
+      </label>
+      <label>DeepSeek API Key（语音合成/识别用，留空则读本机凭据）
+        <input id="inpApiKey" type="password" placeholder="sk-..." autocomplete="off" />
+      </label>
+      <label>取景
+        <select id="selFraming">
+          <option value="half">半身（头到膝盖）</option>
+          <option value="full">全身</option>
+          <option value="close">头肩（怼脸）</option>
+        </select>
+      </label>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="chkFollow" checked /> 鼠标跟随</label>
+        <label class="chk"><input type="checkbox" id="chkTts" checked /> 语音合成</label>
+      </div>
+      <label>运行模式
+        <select id="selMode">
+          <option value="local">本机（连本机的插件）</option>
+          <option value="remote">远程客户端（连另一台机器的插件）</option>
+        </select>
+      </label>
+      <div id="remoteBox" style="display:none">
+        <label>远程插件地址<input id="inpRemoteBase" placeholder="http://192.168.1.10:4123" /></label>
+        <label>配对码<input id="inpPairCode" maxlength="6" placeholder="ABC123" /></label>
+        <div class="row">
+          <button class="ghost" id="btnPairNow">配对并连接</button>
+          <button class="ghost" id="btnUnpair">清除配对</button>
+        </div>
+        <div class="hint" id="remoteState"></div>
+      </div>
+      <div class="row">
+        <button class="ghost" id="btnPairRemote">生成远程配对码</button>
+        <button class="ghost" id="btnDevices">刷新已配对设备</button>
+      </div>
+      <div class="hint" id="pairOut" style="white-space:pre-wrap"></div>
+      <div class="hint" id="devices" style="white-space:pre-wrap"></div>
+      <div class="row"><button class="primary" id="btnSave">保存并重连</button><button class="ghost" id="btnCloseSettings">取消</button></div>
+      <p class="fine">令牌文件默认在 ~/.dsh/live2d-call/host.json；程序不会把桌宠令牌写进任何日志。</p>
+    </div>
+  </div>
+</div>
+
+<script src="remote-client.js"></script>
+<script src="live2d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
