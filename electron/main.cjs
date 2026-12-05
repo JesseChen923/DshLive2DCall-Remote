@@ -11,10 +11,15 @@ const ROOT = path.join(__dirname, '..')
 // 没有可用 GPU 时必须让 ANGLE 走 SwiftShader，否则 WebGL 不可用（Live2D 不显示）。
 app.commandLine.appendSwitch('no-sandbox')
 app.commandLine.appendSwitch('disable-gpu-sandbox')
-app.commandLine.appendSwitch('use-angle', 'swiftshader')
+// 默认优先走硬件 GPU：强制 SwiftShader 会把 Live2D 压到 ~6fps，模型放大后更糊更卡。
+// 只有 VC_SOFT=1 时才强制软件渲染（远程桌面 / 显卡不可用时用 启动-软件渲染.cmd）。
+if (process.env.VC_SOFT === '1') {
+  app.commandLine.appendSwitch('use-angle', 'swiftshader')
+  app.commandLine.appendSwitch('disable-gpu-compositing')
+}
+// 硬件初始化失败时允许回退到 SwiftShader，保证 WebGL 不空
 app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
-app.commandLine.appendSwitch('disable-gpu-compositing')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 // Chromium 把用户数据写到 %TEMP% 会因 ACL 报“拒绝访问”，挪到程序目录（F 盘也可写）。
