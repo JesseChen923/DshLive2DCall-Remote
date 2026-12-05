@@ -35,15 +35,19 @@ if (!noHost) {
 const electronEnv = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' }
 delete electronEnv.ELECTRON_RUN_AS_NODE
 
+// 默认走硬件 GPU（强制 SwiftShader 会把 Live2D 压到 ~6fps）。
+// VC_SOFT=1 时强制软件渲染，用于远程桌面 / 显卡不可用的情况。
+const gpuFlags = process.env.VC_SOFT === '1'
+  ? ['--disable-gpu-compositing', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  : ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
+
 const electron = spawn(
   ELECTRON,
   [
     ROOT,
     '--no-sandbox',
     '--disable-gpu-sandbox',
-    '--disable-gpu-compositing',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
+    ...gpuFlags,
     ...process.argv.slice(2).filter((a) => a !== '--no-host'),
   ],
   { cwd: ROOT, stdio: 'inherit', env: electronEnv },
