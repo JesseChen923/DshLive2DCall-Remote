@@ -1,6 +1,6 @@
 {
   "name": "dsh-live2d-call",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Live2D 视频通话窗口：接 DSH / SurfCore 的人设与记忆，摄像头 + 麦克风 + 口型同步，可局域网远程接入",
   "type": "module",
