@@ -1,6 +1,13 @@
 # 变更记录
 
-## 0.2.0（未发布）
+## 0.2.1
+
+- 默认改用硬件 GPU 渲染（SwiftShader 之前把帧率压到 ~6 fps）；`VC_SOFT=1` 或 `启动-软件渲染.cmd`
+  才强制软件渲染，供远程桌面/无显卡环境使用。
+- 画布分辨率补偿：取景放大 1.72×/2.35× 时同步抬高 `devicePixelRatio`，解决模型放大后发糊。
+- 新增 `启动-软件渲染.cmd`（Windows 双击入口，自动找 Node）。
+
+## 0.2.0
 
 - 新增 `docs/USER-GUIDE.md`（下载后三步走 + 排错表）与 `scripts/pack-portable.ps1`（一键便携打包：runtime\ + node_modules + models 可整包拷走）。
 - **仓库可开源**：移除随包第三方模型、`node_modules`、运行时、本机状态与打包产物。
