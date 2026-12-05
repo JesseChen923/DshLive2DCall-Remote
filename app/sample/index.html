@@ -50,6 +50,25 @@
   window.__mouth = 0;
   window.__framing = 'half';
 
+  // 画布像素补偿：取景靠 CSS 把 canvas 放大 zoom 倍（1.72 / 2.35）。
+  // 如果画布仍按 1:1 渲染，等于把小图拉大显示 —— 这就是模型“看着糊”的根因。
+  // 这里让画布按同样的倍率提高分辨率，显示时正好 1:1。
+  (function () {
+    var realDpr = window.devicePixelRatio || 1;
+    var state = { zoom: 1.72, maxZoom: 2.4 };
+    window.__l2dZoom = state;
+    function effective() {
+      var z = state.zoom > state.maxZoom ? state.maxZoom : state.zoom;
+      return realDpr * (z < 1 ? 1 : z);
+    }
+    window.__l2dDpr = effective;
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: effective });
+    } catch (e) {
+      console.warn('[l2d] dpr override failed', e);
+    }
+  })();
+
   const modelDir = new URLSearchParams(location.search).get('model') || '';
 
   function showHint(text) {
@@ -102,11 +121,18 @@
       if (window.__l2d && typeof window.__l2d.setMouthOpen === 'function') window.__l2d.setMouthOpen(window.__mouth);
     }
     if (data.type === 'framing') {
-      const presets = { full: ['scale(1)', '50% 50%'], half: ['scale(1.72)', '50% 24%'], close: ['scale(2.35)', '50% 16%'] };
+      // 第三项是画布分辨率倍率，必须和 CSS 的 scale 一致，否则放大后就是糊的
+      const presets = {
+        full: ['scale(1)', '50% 50%', 1],
+        half: ['scale(1.72)', '50% 24%', 1.72],
+        close: ['scale(2.35)', '50% 16%', 2.35],
+      };
       const preset = presets[data.mode] || presets.half;
       document.documentElement.style.setProperty('--l2d-scale', preset[0]);
       document.documentElement.style.setProperty('--l2d-origin', preset[1]);
+      if (window.__l2dZoom) window.__l2dZoom.zoom = preset[2];
       window.__framing = data.mode;
+      resizeStage();
     }
     if (data.type === 'focus') {
       window.__focusTarget = {
