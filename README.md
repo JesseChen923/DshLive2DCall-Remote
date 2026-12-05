@@ -158,6 +158,12 @@ npm run pair          # 打印 6 位配对码 + 远程页地址
 - 远程页是明文 HTTP + 加密帧：**只建议可信局域网**，跨公网请套 TLS 反代或 VPN。
 - 详见 [SECURITY.md](SECURITY.md)。
 
+## 画面与性能
+
+- **默认走硬件 GPU**。强制 SwiftShader 会把 Live2D 压到 ~6 fps，模型放大后更糊。
+- 显卡不可用 / 远程桌面：用 `启动-软件渲染.cmd`，或设 `VC_SOFT=1` 再启动，才会走 SwiftShader。
+- **清晰度**：取景靠 CSS 把画布放大 1.72×（半身）/ 2.35×（特写）。渲染页会把 `devicePixelRatio`
+  按同样倍率抬高，让画布按放大后的分辨率渲染，避免“小图拉大”的发糊问题。
 ## 已知限制
 
 - 渲染只走 Cubism 5 SDK；Cubism 2/3/4 的老模型需要换 SDK 或先升级。
